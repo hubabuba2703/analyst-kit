@@ -77,6 +77,21 @@ check('client: carries the GAP chip and window', client.includes('gap-analyst-ch
 check('client: applies both halves', /csddHalf\.apply\(ctx\)/.test(client) && /gapHalf\.apply\(ctx\)/.test(client))
 check('client: keeps the two halves in separate scopes', client.includes('const csddHalf = (() => {') && client.includes('const gapHalf = (() => {'))
 check(
+  'client: carries the CSDD run-targets chip and window',
+  client.includes("id: 'csdd-run-chip'") && client.includes("id: 'csdd-run-dialog'"),
+  'the CSDD selection surface is missing from the bundled client',
+)
+check(
+  'client: both presets carry the manual switch',
+  (client.match(/Ручной ввод/g) ?? []).length >= 5 && client.includes('data-gap-analyst-manual') && client.includes('toggleRunManual'),
+  `manual switch markers: ${(client.match(/Ручной ввод/g) ?? []).length}`,
+)
+check(
+  'client: the CSDD window re-reads cards on every open',
+  /async function openRunDialog\(\)\s*\{[\s\S]{0,400}?loadRunTargets\(/.test(client),
+  'the CSDD window must refresh the card list from the Host when it opens',
+)
+check(
   'client: the GAP window re-reads the card list on every open',
   /if \(state\.sessionId !== null && !state\.loading\) await load\(state\.sessionId\)/.test(client),
   'a cached card list hides a repository added after the first open until the page reloads',

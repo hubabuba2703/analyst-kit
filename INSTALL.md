@@ -68,18 +68,18 @@ plugin_manager
 |---|---|
 | локальная папка (основной путь) | `C:\Users\me\Documents\dsh-bundles\analyst-kit` |
 | локальный архив | `C:\Users\me\Downloads\analyst-kit.tar.gz` |
-| архив по HTTPS | `https://github.com/hubabuba2703/analyst-kit/archive/refs/tags/v1.0.2.tar.gz` |
-| git-хост | `github:hubabuba2703/analyst-kit#v1.0.2` |
-| npm-пакет | `dsh-analyst-kit@1.0.2` |
+| архив по HTTPS | `https://github.com/hubabuba2703/analyst-kit/archive/refs/tags/v1.1.0.tar.gz` |
+| git-хост | `github:hubabuba2703/analyst-kit#v1.1.0` |
+| npm-пакет | `dsh-analyst-kit@1.1.0` |
 
-Тег `v1.0.2` работает только если он опубликован в репозитории; если тега нет,
+Тег `v1.1.0` работает только если он опубликован в репозитории; если тега нет,
 берите папку или `github:hubabuba2703/analyst-kit#master`.
 
 Успех выглядит так:
 
 ```json
 {"stage":"enable","target":"dsh-analyst-kit","enabled":true,"changed":true,
- "application":"applied","bundle":"dsh-analyst-kit","version":"1.0.2","warnings":[]}
+ "application":"applied","bundle":"dsh-analyst-kit","version":"1.1.0","warnings":[]}
 ```
 
 ## Шаг 3. Если ответ `already-installed`
@@ -106,7 +106,7 @@ plugin_manager action=install_bundle target=<нужный путь или арх
 ## Шаг 5. Проверьте установку
 
 1. `plugin_manager action=list_bundles`: `dsh-analyst-kit` — `enabled: true`,
-   `installed: true`, версия `1.0.2`, и в `rows` четыре строки:
+   `installed: true`, версия `1.1.0`, и в `rows` четыре строки:
    `csdd-repositories`, `preset-csdd-analyst-v7`, `gap-analyst-targets`,
    `preset-gap-analyst-v5`.
 2. Новый чат → селектор пресетов: «CSDD-аналитик (СберТройка ПРО) v7» и
@@ -119,6 +119,23 @@ plugin_manager action=install_bundle target=<нужный путь или арх
    открытии).
 5. Спросите агента в CSDD-чате: «какие скиллы тебе доступны?» — должен быть
    `csdd-pipeline`; в GAP-чате — `tz-coverage-table`.
+
+## Окно выбора репозиториев и ручной режим
+
+Над полем ввода, у правого края строки, у каждого пресета своё управление:
+
+* **CSDD-чат** — чип «Репозитории для прогона»: открывает окно со списком карточек
+  из вкладки «Настройка репозиториев СберТройки» с галочками. Отмеченные
+  репозитории и обрабатывает прогон; ничего не отмечено — обрабатываются все
+  включённые (прежнее поведение).
+* **Тумблер «Ручной ввод»** (есть и у CSDD, и у GAP) — отключает использование
+  настроек: агент ничего не готовит и не синхронизирует, а спрашивает у вас Git URL
+  или локальные пути прямо в чате.
+
+Выбор и режим живут в контексте одного чата: в другом чате можно обрабатывать другой
+набор. Хранятся в `DSH_HOME\csdd-run-targets.json` (CSDD) и
+`DSH_HOME\gap-targets.json` (GAP), переживают перезапуск и не конфликтуют с
+настройками репозиториев.
 
 ## Конфликты: kit и отдельные бандлы
 
@@ -165,7 +182,7 @@ plugin_manager action=set_bundle enabled=false target=dsh-gap-analyst-v5
 ## Промпт для агента
 
 ```text
-Поставь бандл DeepSeek Harness dsh-analyst-kit версии 1.0.2 из папки
+Поставь бандл DeepSeek Harness dsh-analyst-kit версии 1.1.0 из папки
 C:\Users\<пользователь>\Documents\dsh-bundles\analyst-kit
 
 1) plugin_manager action=list_bundles: если dsh-analyst-kit уже стоит,

@@ -15,6 +15,8 @@ const React = require('react');
     const h = React.createElement;
 
     const ROUTE = '/csdd-repositories';
+    const RUN_ROUTE = '/csdd-run';
+    const RUN_PRESET_ID = 'csdd-analyst-v7';
     const GIT_PANEL_ID = 'csddrepo-git-panel';
 
     const STYLE = `
@@ -1256,6 +1258,650 @@ const React = require('react');
       );
     }
 
+    /* ---- The run window: which repositories this session processes ---- */
+
+    /** Russian names of the card roles the settings page keeps. */
+    const RUN_ROLES = { code: 'код', 'base-adr': 'базовые ADR', 'prior-art': 'ранее выпущенное' };
+
+    const RUN_STYLE = `
+/* Dock: the chip and the manual switch sit at the right edge of the chat row. */
+.csddrun-dock {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 4px;
+  width: fit-content; max-width: 100%; margin-left: auto;
+  padding: 0 var(--dsh-composer-side-clearance, 16px);
+  font-size: 12.5px; line-height: 18px;
+}
+.csddrun-dock-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.csddrun-chip {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  padding: 4px 8px 4px 10px;
+  border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary);
+}
+.csddrun-chip-title { white-space: nowrap; color: var(--dsw-alias-label-secondary); }
+.csddrun-chip-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.csddrun-chip-value.is-muted { font-weight: 500; color: var(--dsw-alias-label-secondary); }
+.csddrun-chip-value.is-error { color: var(--dsw-alias-state-error-primary); }
+.csddrun-manual { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; color: var(--dsw-alias-label-primary); }
+.csddrun-manual input { width: 14px; height: 14px; margin: 0; accent-color: #1f6feb; cursor: pointer; }
+.csddrun-manual input:disabled { cursor: default; }
+.csddrun-dock-error { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-state-error-primary); }
+
+/* Window: a sheet of the chat column, never wider than it. */
+.csddrun-backdrop { position: fixed; inset: 0; z-index: 9000; background: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.4)); }
+.csddrun-dialog {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  box-sizing: border-box; max-height: calc(100vh - 32px); overflow: auto;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary);
+  box-shadow: var(--dsw-elevation-panel, 0 24px 64px rgba(0, 0, 0, 0.35));
+  font-size: 13px; line-height: 19px;
+}
+.csddrun-dialog:focus { outline: none; }
+.csddrun-dialog *, .csddrun-dialog *::before, .csddrun-dialog *::after { box-sizing: border-box; }
+.csddrun-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.csddrun-title { margin: 0; font-size: 14px; font-weight: 600; line-height: 22px; }
+.csddrun-note { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 17px; }
+.csddrun-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.csddrun-card {
+  display: flex; align-items: flex-start; gap: 8px; min-width: 0;
+  padding: 7px 10px 7px 9px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-2); cursor: pointer;
+}
+.csddrun-card:hover { border-color: #1f6feb; }
+.csddrun-card.is-off { opacity: 0.62; cursor: default; background: var(--dsw-alias-bg-layer-1); }
+.csddrun-card.is-off:hover { border-color: var(--dsw-alias-border-l1); }
+.csddrun-card input { width: 14px; height: 14px; margin: 2px 0 0; flex: none; accent-color: #1f6feb; cursor: pointer; }
+.csddrun-card input:disabled { cursor: default; }
+.csddrun-card-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.csddrun-card-lead { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.csddrun-card-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 12.5px; }
+.csddrun-pill {
+  flex: none; padding: 0 6px; border-radius: 999px; white-space: nowrap;
+  border: 1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary);
+  font-size: 10px; line-height: 15px;
+}
+.csddrun-card-detail {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  direction: rtl; text-align: left;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11px; color: var(--dsw-alias-label-secondary);
+}
+.csddrun-card-detail.is-missing { direction: ltr; color: var(--dsw-alias-state-error-primary); }
+.csddrun-empty { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12.5px; line-height: 18px; }
+.csddrun-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;
+  border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary);
+  cursor: pointer; font: inherit; font-size: 12.5px; white-space: nowrap;
+}
+.csddrun-btn:hover { border-color: #1f6feb; }
+.csddrun-btn:disabled { opacity: 0.55; cursor: default; }
+.csddrun-btn-primary { background: #1f6feb; border-color: #1f6feb; color: #fff; font-weight: 600; }
+.csddrun-btn-primary:hover { background: #1a5fd0; border-color: #1a5fd0; }
+.csddrun-btn-danger { border-color: transparent; background: transparent; color: var(--dsw-alias-state-error-primary); }
+.csddrun-btn-danger:hover { border-color: var(--dsw-alias-state-error-primary); }
+.csddrun-iconbtn {
+  display: inline-flex; flex: none; align-items: center; justify-content: center;
+  width: 32px; height: 32px; padding: 0; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+}
+.csddrun-iconbtn:hover { border-color: #1f6feb; color: var(--dsw-alias-label-primary); }
+.csddrun-iconbtn:disabled { opacity: 0.55; cursor: default; }
+.csddrun-btn:focus-visible, .csddrun-iconbtn:focus-visible, .csddrun-card input:focus-visible {
+  outline: 2px solid #1f6feb; outline-offset: 1px;
+}
+.csddrun-error {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  border: 1px solid var(--dsw-alias-state-error-primary); border-radius: 8px;
+  padding: 8px 10px; color: var(--dsw-alias-state-error-primary); font-size: 12.5px;
+}
+.csddrun-error.is-pinned { position: sticky; top: 0; z-index: 1; background: var(--dsw-alias-bg-layer-1); }
+.csddrun-error-text { flex: 1 1 160px; min-width: 0; }
+.csddrun-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 2px; }
+.csddrun-foot-spacer { flex: 1 1 auto; }
+`;
+
+    /** The shared snapshot the chip and the window both read. */
+    const runState = {
+      sessionId: null,
+      generation: 0,
+      cards: [],
+      selected: [],
+      manual: false,
+      open: false,
+      draft: null,
+      error: '',
+      loading: false,
+      loaded: false,
+      saving: false,
+    };
+
+    const runListeners = new Set();
+    /** The control that had focus when the window opened, to give it back. */
+    let runFocusReturn = null;
+
+    function runEmit() {
+      for (const listener of [...runListeners]) {
+        try {
+          listener();
+        } catch (error) {
+          // A broken subscriber must not break the other one.
+          console.error(error);
+        }
+      }
+    }
+
+    function runPatch(next) {
+      Object.assign(runState, next);
+      runEmit();
+    }
+
+    function useRunStore() {
+      const [, force] = React.useState(0);
+      React.useEffect(() => {
+        const listener = () => force((value) => value + 1);
+        runListeners.add(listener);
+        return () => {
+          runListeners.delete(listener);
+        };
+      }, []);
+      return runState;
+    }
+
+    async function runCall(method, args) {
+      try {
+        const response = await fetch(RUN_ROUTE, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ method, args: args || {} }),
+          credentials: 'same-origin',
+        });
+        const text = await response.text();
+        if (text === '') {
+          return { ok: false, error: { message: `Маршрут выбора репозиториев ответил HTTP ${response.status} без тела. Перезагрузите страницу.` } };
+        }
+        try {
+          return JSON.parse(text);
+        } catch {
+          return { ok: false, error: { message: `Маршрут выбора репозиториев ответил не JSON (HTTP ${response.status}).` } };
+        }
+      } catch (error) {
+        return { ok: false, error: { message: String(error && error.message ? error.message : error) } };
+      }
+    }
+
+    /** Read the session's cards and choice from the Host. */
+    async function loadRunTargets(sessionId) {
+      const generation = runState.generation + 1;
+      runPatch({ generation, sessionId, loading: true, error: '' });
+      const response = await runCall('state', { sessionId });
+      if (runState.generation !== generation) return;
+      if (!response.ok) {
+        // A stale card list must never be mistaken for this session's.
+        runPatch({
+          loading: false,
+          loaded: false,
+          cards: [],
+          selected: [],
+          manual: false,
+          error: (response.error && response.error.message) || 'Не удалось прочитать список репозиториев.',
+        });
+        return;
+      }
+      const value = response.value || {};
+      runPatch({
+        loading: false,
+        loaded: true,
+        cards: Array.isArray(value.cards) ? value.cards : [],
+        selected: Array.isArray(value.selected) ? value.selected.filter((name) => typeof name === 'string') : [],
+        manual: value.manual === true,
+      });
+    }
+
+    async function openRunDialog() {
+      // The card list belongs to the settings page, which may have added or
+      // removed a card since the last read: ask the Host on every opening.
+      if (runState.sessionId !== null && !runState.loading) await loadRunTargets(runState.sessionId);
+      const failed = !runState.loaded && runState.error !== '';
+      runPatch({
+        open: true,
+        error: failed ? runState.error : '',
+        draft: { selected: [...runState.selected], manual: runState.manual },
+      });
+    }
+
+    /** Retry a failed read from inside the window and prefill it when it lands. */
+    async function reloadRunFromWindow() {
+      if (runState.sessionId === null) return;
+      await loadRunTargets(runState.sessionId);
+      if (!runState.loaded) return;
+      runPatch({ error: '', draft: { selected: [...runState.selected], manual: runState.manual } });
+    }
+
+    function closeRunDialog() {
+      runPatch({ open: false, draft: null, error: '' });
+    }
+
+    async function saveRunTargets() {
+      const draft = runState.draft;
+      if (draft === null || runState.sessionId === null) return;
+      runPatch({ saving: true, error: '' });
+      const response = await runCall('save', {
+        sessionId: runState.sessionId,
+        repos: draft.selected,
+        manual: draft.manual,
+      });
+      if (!response.ok) {
+        runPatch({ saving: false, error: (response.error && response.error.message) || 'Не удалось сохранить выбор.' });
+        return;
+      }
+      const value = response.value || {};
+      runPatch({
+        saving: false,
+        loaded: true,
+        open: false,
+        draft: null,
+        selected: Array.isArray(value.selected) ? value.selected : draft.selected,
+        manual: value.manual === true,
+      });
+    }
+
+    async function clearRunTargets() {
+      if (runState.sessionId === null) return;
+      runPatch({ saving: true, error: '' });
+      const response = await runCall('clear', { sessionId: runState.sessionId });
+      if (!response.ok) {
+        runPatch({ saving: false, error: (response.error && response.error.message) || 'Не удалось сбросить выбор.' });
+        return;
+      }
+      runPatch({ saving: false, loaded: true, open: false, draft: null, selected: [], manual: false });
+    }
+
+    /** Flip the manual switch from the dock: saved at once, rolled back on error. */
+    async function toggleRunManual(next) {
+      if (runState.sessionId === null || runState.saving) return;
+      const previous = runState.manual;
+      runPatch({ manual: next, saving: true, error: '' });
+      const response = await runCall('save', {
+        sessionId: runState.sessionId,
+        repos: runState.selected,
+        manual: next,
+      });
+      if (!response.ok) {
+        runPatch({
+          saving: false,
+          manual: previous,
+          error: (response.error && response.error.message) || 'Не удалось переключить ручной режим.',
+        });
+        return;
+      }
+      const value = response.value || {};
+      runPatch({
+        saving: false,
+        loaded: true,
+        selected: Array.isArray(value.selected) ? value.selected : runState.selected,
+        manual: value.manual === true,
+      });
+    }
+
+    /**
+     * Bind the dock chip to the session's preset, as the GAP window does: the
+     * window belongs to `csdd-analyst-v7` sessions only.
+     */
+    function useRunSession(props) {
+      const sessionId = props.sessionId;
+      const preset = props.useSessions((session) => {
+        const row = session.byId[sessionId];
+        const value = row && row.projectionValues ? row.projectionValues.agentPreset : undefined;
+        return typeof value === 'string' ? value : undefined;
+      });
+      const ours = preset === RUN_PRESET_ID;
+      React.useEffect(() => {
+        if (ours && runState.sessionId !== sessionId) void loadRunTargets(sessionId);
+        return () => {
+          if (runState.open && runState.sessionId === sessionId) runPatch({ open: false, draft: null });
+        };
+      }, [ours, sessionId]);
+      return ours;
+    }
+
+    /** The chip above the composer with the «Ручной ввод» switch beside it. */
+    function RunTargetsChip(props) {
+      const store = useRunStore();
+      const ours = useRunSession(props);
+      if (!ours) return null;
+      const same = store.sessionId === props.sessionId;
+      const ready = same && store.loaded;
+      const busy = !ready && (!same || store.loading);
+      const failed = same && !store.loaded && !store.loading && store.error !== '';
+      const enabledCount = ready ? store.cards.filter((card) => card.enabled).length : 0;
+      const selectedCount = ready ? store.selected.length : 0;
+      const text = store.manual
+        ? 'вручную'
+        : selectedCount === 0
+          ? `все включённые (${enabledCount})`
+          : `${selectedCount} из ${enabledCount}`;
+      const shown = failed ? 'не удалось прочитать' : busy ? 'загрузка…' : text;
+      const valueClass = failed
+        ? 'csddrun-chip-value is-error'
+        : !store.manual && selectedCount === 0
+          ? 'csddrun-chip-value is-muted'
+          : 'csddrun-chip-value';
+      return h(
+        'div',
+        { className: 'csddrun-dock' },
+        h('style', null, RUN_STYLE),
+        h(
+          'div',
+          { className: 'csddrun-dock-row' },
+          h(
+            'div',
+            { className: 'csddrun-chip' },
+            h('span', { className: 'csddrun-chip-title' }, 'Репозитории для прогона:'),
+            h('span', { className: valueClass, title: shown }, shown),
+            h(
+              'button',
+              { type: 'button', className: 'csddrun-btn', disabled: busy, onClick: () => void openRunDialog() },
+              failed ? 'Повторить' : 'Выбрать',
+            ),
+          ),
+          h(
+            'label',
+            { className: 'csddrun-manual', title: 'Отключить настройки и задать репозитории в чате' },
+            h('input', {
+              type: 'checkbox',
+              checked: store.manual,
+              disabled: store.saving || busy,
+              'aria-label': 'Ручной ввод',
+              onChange: (event) => void toggleRunManual(event.target.checked),
+            }),
+            'Ручной ввод',
+          ),
+        ),
+        store.error !== '' && store.loaded
+          ? h('div', { className: 'csddrun-dock-error', role: 'alert', title: store.error }, store.error)
+          : null,
+      );
+    }
+
+    /**
+     * The chat column's own geometry, read from the input card the conversation
+     * shell publishes and, failing that, from its seat and composer variables.
+     * A page without those marks gets a centred fallback.
+     */
+    function measureRunColumn() {
+      const viewport = window.innerWidth;
+      const clamp = (left, width) => {
+        const boundedLeft = Math.max(16, Math.min(left, Math.max(16, viewport - 48)));
+        const room = Math.max(0, viewport - boundedLeft - 16);
+        const boundedWidth = Math.max(Math.min(280, room), Math.min(width, room));
+        return { left: Math.round(boundedLeft), width: Math.round(boundedWidth) };
+      };
+      const card = document.querySelector('[data-composer-card]');
+      if (card !== null && card !== undefined) {
+        const rect = card.getBoundingClientRect();
+        if (rect.width > 0) return clamp(rect.left, rect.width);
+      }
+      const seat = document.querySelector('[data-composer-seat]');
+      const host = seat !== null && seat !== undefined
+        ? seat
+        : document.querySelector('[data-conversation-region="chat"]');
+      if (host === null || host === undefined) return clamp(24, 560);
+      const rect = host.getBoundingClientRect();
+      if (!(rect.width > 0)) return clamp(24, 560);
+      const style = window.getComputedStyle(host);
+      const clearance = Number.parseFloat(style.getPropertyValue('--dsh-composer-side-clearance')) || 16;
+      const cardMax = resolveRunLength(host, '--dsh-composer-card-max-width');
+      const width = cardMax > 0 ? Math.min(rect.width - 2 * clearance, cardMax) : rect.width - 2 * clearance;
+      const left = rect.left + (cardMax > 0 ? Math.max(clearance, (rect.width - cardMax) / 2) : clearance);
+      return clamp(left, width);
+    }
+
+    /** Resolve one composer variable to pixels through a throwaway child. */
+    function resolveRunLength(host, name) {
+      const probe = document.createElement('div');
+      probe.style.position = 'absolute';
+      probe.style.visibility = 'hidden';
+      probe.style.pointerEvents = 'none';
+      probe.style.height = '0';
+      probe.style.width = `var(${name})`;
+      host.appendChild(probe);
+      const value = probe.getBoundingClientRect().width;
+      host.removeChild(probe);
+      return Number.isFinite(value) ? value : 0;
+    }
+
+    /** The floating list of cards, mounted in the frame-wide overlay layer. */
+    function RunTargetsDialog() {
+      const store = useRunStore();
+      const [anchor, setAnchor] = React.useState(() => ({ left: 24, width: 560 }));
+      const sheet = React.useRef(null);
+
+      React.useLayoutEffect(() => {
+        if (!store.open) return undefined;
+        const update = () => setAnchor(measureRunColumn());
+        let observed = null;
+        const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { update(); watch(); }) : null;
+        const watch = () => {
+          if (observer === null) return;
+          const card = document.querySelector('[data-composer-card]');
+          const seat = card === null || card === undefined ? document.querySelector('[data-composer-seat]') : card;
+          if (seat === null || seat === undefined || seat === observed) return;
+          if (observed !== null) observer.unobserve(observed);
+          observed = seat;
+          observer.observe(seat);
+        };
+        update();
+        watch();
+        window.addEventListener('resize', update);
+        return () => {
+          window.removeEventListener('resize', update);
+          if (observer !== null) observer.disconnect();
+        };
+      }, [store.open]);
+
+      React.useLayoutEffect(() => {
+        if (!store.open) return undefined;
+        runFocusReturn = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        if (sheet.current !== null) sheet.current.focus();
+        return () => {
+          if (runFocusReturn !== null && runFocusReturn.isConnected) runFocusReturn.focus();
+          runFocusReturn = null;
+        };
+      }, [store.open]);
+
+      React.useEffect(() => {
+        if (!store.open) return undefined;
+        const onKey = (event) => {
+          if (event.key === 'Escape' && runState.saving !== true) closeRunDialog();
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+      }, [store.open]);
+
+      if (!store.open || store.draft === null) return null;
+      const draft = store.draft;
+      const busy = store.saving;
+      const reading = store.loading && !store.loaded;
+      const loadFailed = !store.loaded && !reading && store.error !== '';
+      const noCards = store.cards.length === 0;
+      const stored = store.loaded && (store.selected.length > 0 || store.manual);
+      const update = (next) => runPatch({ draft: { ...draft, ...next }, error: '' });
+      const toggleCard = (name) => {
+        const selected = draft.selected.includes(name)
+          ? draft.selected.filter((entry) => entry !== name)
+          : [...draft.selected, name];
+        update({ selected });
+      };
+      // Keep Tab inside the window: it is an aria-modal dialog over a live page.
+      const trapFocus = (event) => {
+        if (event.key !== 'Tab' || sheet.current === null) return;
+        const focusable = [...sheet.current.querySelectorAll('button, input, [tabindex]:not([tabindex="-1"])')]
+          .filter((element) => element.disabled !== true && element.offsetParent !== null);
+        if (focusable.length === 0) {
+          event.preventDefault();
+          return;
+        }
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement;
+        const onControl = active !== null && active !== sheet.current && sheet.current.contains(active);
+        if (!onControl) {
+          event.preventDefault();
+          (event.shiftKey === true ? last : first).focus();
+          return;
+        }
+        if (event.shiftKey === true && active === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (event.shiftKey !== true && active === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      };
+
+      return h(
+        'div',
+        {
+          className: 'csddrun-backdrop',
+          onClick: (event) => {
+            if (event.target === event.currentTarget && !busy) closeRunDialog();
+          },
+        },
+        h(
+          'div',
+          {
+            className: 'csddrun-dialog',
+            role: 'dialog',
+            'aria-modal': 'true',
+            'aria-label': 'Репозитории для прогона',
+            tabIndex: -1,
+            ref: sheet,
+            style: { left: anchor.left, width: anchor.width },
+            onKeyDown: trapFocus,
+          },
+          h('style', null, RUN_STYLE),
+          h(
+            'div',
+            { className: 'csddrun-head' },
+            h('h2', { className: 'csddrun-title' }, 'Репозитории для прогона'),
+            h(
+              'label',
+              { className: 'csddrun-manual', title: 'Отключить настройки и задать репозитории в чате' },
+              h('input', {
+                type: 'checkbox',
+                checked: draft.manual,
+                disabled: busy,
+                'aria-label': 'Ручной ввод',
+                onChange: (event) => update({ manual: event.target.checked }),
+              }),
+              'Ручной ввод',
+            ),
+            h(
+              'button',
+              { type: 'button', className: 'csddrun-iconbtn', title: 'Закрыть окно', disabled: busy, onClick: closeRunDialog },
+              h(IconGlyph, { name: 'close' }),
+            ),
+          ),
+          draft.manual
+            ? h(
+                'p',
+                { className: 'csddrun-note' },
+                'Ручной режим: настройки не используются. Напишите в чате Git URL или локальные пути — агент будет работать по ним.',
+              )
+            : h('p', { className: 'csddrun-note' }, 'Отметьте репозитории, которые обрабатывает этот прогон.'),
+          loadFailed
+            ? h(
+                'div',
+                { className: 'csddrun-error', role: 'alert' },
+                h('span', { className: 'csddrun-error-text' }, store.error),
+                h(
+                  'button',
+                  { type: 'button', className: 'csddrun-btn', onClick: () => void reloadRunFromWindow() },
+                  'Повторить',
+                ),
+              )
+            : reading
+              ? h('p', { className: 'csddrun-empty' }, 'Читаю карточки репозиториев…')
+              : store.error !== ''
+                ? h(
+                    'div',
+                    { className: 'csddrun-error is-pinned', role: 'alert' },
+                    h('span', { className: 'csddrun-error-text' }, store.error),
+                    h('button', { type: 'button', className: 'csddrun-btn', disabled: busy, onClick: () => void saveRunTargets() }, 'Повторить'),
+                  )
+                : noCards
+                  ? h(
+                      'p',
+                      { className: 'csddrun-empty' },
+                      'В «Настройке репозиториев СберТройки» нет ни одной карточки: создайте её на вкладке настроек и откройте это окно снова.',
+                    )
+                  : h(
+                      'ul',
+                      { className: 'csddrun-list' },
+                      ...store.cards.map((card) =>
+                        h(
+                          'li',
+                          { key: card.id || card.name },
+                          h(
+                            'label',
+                            { className: card.enabled ? 'csddrun-card' : 'csddrun-card is-off' },
+                            h('input', {
+                              type: 'checkbox',
+                              checked: draft.selected.includes(card.name),
+                              disabled: busy || !card.enabled,
+                              onChange: () => toggleCard(card.name),
+                            }),
+                            h(
+                              'span',
+                              { className: 'csddrun-card-main' },
+                              h(
+                                'span',
+                                { className: 'csddrun-card-lead' },
+                                h('span', { className: 'csddrun-card-name', title: card.name }, card.name),
+                                h('span', { className: 'csddrun-pill' }, RUN_ROLES[card.role] || card.role),
+                              ),
+                              h(
+                                'span',
+                                { className: card.enabled ? 'csddrun-card-detail' : 'csddrun-card-detail is-missing', title: card.detail },
+                                card.enabled ? card.detail : `${card.detail}: выбрать нельзя`,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+          draft.manual || loadFailed || noCards
+            ? null
+            : draft.selected.length === 0
+              ? h('p', { className: 'csddrun-empty' }, 'Будут обработаны все включённые репозитории.')
+              : h('p', { className: 'csddrun-empty' }, `Выбрано репозиториев: ${draft.selected.length}.`),
+          h(
+            'div',
+            { className: 'csddrun-foot' },
+            stored
+              ? h(
+                  'button',
+                  { type: 'button', className: 'csddrun-btn csddrun-btn-danger', disabled: busy, onClick: () => void clearRunTargets() },
+                  'Очистить',
+                )
+              : null,
+            h('span', { className: 'csddrun-foot-spacer' }),
+            h('button', { type: 'button', className: 'csddrun-btn', disabled: busy, onClick: closeRunDialog }, 'Отмена'),
+            h(
+              'button',
+              { type: 'button', className: 'csddrun-btn csddrun-btn-primary', disabled: busy || loadFailed, onClick: () => void saveRunTargets() },
+              busy ? 'Сохранение…' : 'Сохранить',
+            ),
+          ),
+        ),
+      );
+    }
+
     return {
       inject: ['slots'],
       apply(ctx) {
@@ -1304,6 +1950,18 @@ const React = require('react');
             (props) => h(RepositoriesPage, { ...props, call, pickDirectory }),
           ),
         );
+        ctx.slots.inject('conversation.input.dock', () =>
+          ctx.slots.register(
+            { name: 'conversation.input.dock', id: 'csdd-run-chip', order: 16, label: 'Репозитории для прогона' },
+            RunTargetsChip,
+          ),
+        );
+        ctx.slots.inject('shell.overlay', () =>
+          ctx.slots.register(
+            { name: 'shell.overlay', id: 'csdd-run-dialog', order: 41, label: 'Окно «Репозитории для прогона»' },
+            RunTargetsDialog,
+          ),
+        );
       },
     };
     })()
@@ -1327,14 +1985,15 @@ const React = require('react')
     }
 
     const STYLE = `
-/* Chip: shrink to its own text and sit on the input card's left edge, never
-   wider than that card. The composer variables come from the conversation
-   shell, with plain fallbacks for the hero occurrence. */
-.gapanalyst-chip {
+/* The dock row: the chip shrinks to its own text on the input card's left
+   edge, and the manual switch rides the card's right edge. The composer
+   variables come from the conversation shell, with plain fallbacks for the
+   hero occurrence. */
+.gapanalyst-dock {
   align-self: flex-start;
   box-sizing: border-box;
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  width: fit-content;
+  width: 100%;
   max-width: min(
     calc(100% - 2 * var(--dsh-composer-side-clearance, 16px)),
     var(--dsh-composer-card-max-width, 100%)
@@ -1343,6 +2002,11 @@ const React = require('react')
     var(--dsh-composer-side-clearance, 16px),
     calc((100% - var(--dsh-composer-card-max-width, 100%)) / 2)
   );
+}
+.gapanalyst-chip {
+  box-sizing: border-box;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  min-width: 0;
   padding: 4px 8px 4px 10px;
   border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px;
   background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary);
@@ -1355,6 +2019,22 @@ const React = require('react')
 .gapanalyst-chip-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .gapanalyst-chip-value.is-empty { color: var(--dsw-alias-state-warn-primary); }
 .gapanalyst-chip-value.is-error { color: var(--dsw-alias-state-error-primary); }
+.gapanalyst-chip-error { flex: 1 1 100%; color: var(--dsw-alias-state-error-primary); font-size: 12px; line-height: 16px; }
+
+/* The manual-mode switch: one control, mounted in the dock and in the window. */
+.gapanalyst-toggle {
+  display: inline-flex; flex: none; align-items: center; gap: 6px;
+  padding: 2px 6px; border-radius: 8px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12.5px; line-height: 18px; white-space: nowrap;
+  cursor: pointer; user-select: none;
+}
+.gapanalyst-toggle:hover { color: var(--dsw-alias-label-primary); }
+.gapanalyst-toggle.is-dock { margin-inline-start: auto; }
+.gapanalyst-toggle.is-busy { opacity: 0.55; cursor: default; }
+.gapanalyst-toggle:focus-within { outline: 2px solid #1f6feb; outline-offset: 1px; }
+.gapanalyst-toggle-input { width: 14px; height: 14px; margin: 0; accent-color: #1f6feb; cursor: pointer; }
+.gapanalyst-toggle-input:disabled { cursor: default; }
 
 /* Window: a left-anchored sheet of the chat column. */
 .gapanalyst-backdrop { position: fixed; inset: 0; z-index: 9000; background: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.4)); }
@@ -1371,6 +2051,8 @@ const React = require('react')
 .gapanalyst-dialog:focus { outline: none; }
 .gapanalyst-dialog *, .gapanalyst-dialog *::before, .gapanalyst-dialog *::after { box-sizing: border-box; }
 .gapanalyst-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gapanalyst-head-actions { display: flex; flex: none; align-items: center; gap: 8px; }
+.gapanalyst-manual-hint { color: var(--dsw-alias-state-warn-primary); }
 .gapanalyst-title { margin: 0; font-size: 14px; font-weight: 600; line-height: 22px; }
 .gapanalyst-grid {
   display: grid; gap: 10px; align-items: start;
@@ -1484,6 +2166,8 @@ const React = require('react')
       loaded: false,
       cards: [],
       config: null,
+      manual: false,
+      manualSaving: false,
       lastUsed: null,
       open: false,
       draft: null,
@@ -1635,7 +2319,7 @@ const React = require('react')
 
     async function load(sessionId) {
       const generation = state.generation + 1
-      patch({ generation, sessionId, loading: true, error: '', errorIndex: -1 })
+      patch({ generation, sessionId, loading: true, error: '', errorIndex: -1, manualSaving: false })
       const response = await call('state', { sessionId })
       if (state.generation !== generation) return
       if (!response.ok) {
@@ -1646,6 +2330,7 @@ const React = require('react')
           loaded: false,
           cards: [],
           config: null,
+          manual: false,
           lastUsed: null,
           error: (response.error && response.error.message) || 'Не удалось прочитать настройки GAP-анализа.',
         })
@@ -1657,6 +2342,7 @@ const React = require('react')
         loaded: true,
         cards: Array.isArray(value.cards) ? value.cards : [],
         config: Array.isArray(value.config) ? value.config : null,
+        manual: value.manual === true,
         lastUsed: Array.isArray(value.lastUsed) ? value.lastUsed : null,
       })
     }
@@ -1733,6 +2419,31 @@ const React = require('react')
       // window opened right after a clear starts from empty blocks instead of
       // the systems the user just removed.
       patch({ saving: false, config: null, lastUsed: null, open: false, draft: null })
+    }
+
+    /**
+     * Switch manual mode. The Host owns the value, so the control follows the
+     * answer and a failure puts the previous state back with a message.
+     */
+    async function setManual(value) {
+      if (state.sessionId === null || !state.loaded || state.manualSaving) return
+      const generation = state.generation
+      const previous = state.manual
+      const wanted = value === true
+      patch({ manual: wanted, manualSaving: true, error: '', errorIndex: -1 })
+      const response = await call('mode', { sessionId: state.sessionId, manual: wanted })
+      // Another session took over while the switch was in flight: its state wins.
+      if (state.generation !== generation) return
+      if (!response.ok) {
+        patch({
+          manual: previous,
+          manualSaving: false,
+          error: (response.error && response.error.message) || 'Не удалось переключить ручной режим.',
+        })
+        return
+      }
+      const saved = response.value && typeof response.value.manual === 'boolean' ? response.value.manual : wanted
+      patch({ manual: saved, manualSaving: false })
     }
 
     /**
@@ -1838,6 +2549,31 @@ const React = require('react')
     }
 
     /**
+     * The manual-mode switch. The dock and the window mount the same component
+     * over one shared store, so both controls always show the same state.
+     */
+    function ManualToggle(props) {
+      const busy = props.busy === true
+      const disabled = busy || props.disabled === true
+      return h(
+        'label',
+        {
+          className: `gapanalyst-toggle${props.dock === true ? ' is-dock' : ''}${busy ? ' is-busy' : ''}`,
+          title: 'Ручной ввод: системы и пути задаёт человек в чате, настройки окна не используются',
+          'data-gap-analyst-manual': props.dock === true ? 'dock' : 'dialog',
+        },
+        h('input', {
+          className: 'gapanalyst-toggle-input',
+          type: 'checkbox',
+          checked: props.checked === true,
+          disabled,
+          onChange: (event) => props.onChange(event.target.checked),
+        }),
+        h('span', null, 'Ручной ввод'),
+      )
+    }
+
+    /**
      * Bind one slot component to the session's preset.
      *
      * Several slots may host this plugin for the same session, so the store
@@ -1868,6 +2604,7 @@ const React = require('react')
       if (!ours) return null
       const current = store.sessionId === sessionId ? store.config : null
       const failed = store.sessionId === sessionId && !store.loaded && store.error !== ''
+      const ready = store.sessionId === sessionId && store.loaded
       const busy = store.loading && !store.loaded
       const names = current === null ? [] : current.map((system) => system.name)
       const text = names.length === 0 ? 'не заданы' : names.join(' ↔ ')
@@ -1875,17 +2612,32 @@ const React = require('react')
       const valueClass = failed
         ? 'gapanalyst-chip-value is-error'
         : current === null && !busy ? 'gapanalyst-chip-value is-empty' : 'gapanalyst-chip-value'
+      // A failed switch belongs to the dock while the window is closed; with
+      // the window open its own alert shows the message.
+      const switchError = ready && !store.open && store.error !== ''
       return h(
         'div',
-        { className: 'gapanalyst-chip' },
+        { className: 'gapanalyst-dock' },
         h('style', null, STYLE),
-        h('span', { className: 'gapanalyst-chip-title' }, 'Системы для GAP-анализа:'),
-        h('span', { className: valueClass, title: shown }, shown),
         h(
-          'button',
-          { type: 'button', className: 'gapanalyst-btn', onClick: () => void openDialog(), disabled: busy },
-          failed ? 'Повторить' : current === null ? 'Задать' : 'Изменить',
+          'div',
+          { className: 'gapanalyst-chip' },
+          h('span', { className: 'gapanalyst-chip-title' }, 'Системы для GAP-анализа:'),
+          h('span', { className: valueClass, title: shown }, shown),
+          h(
+            'button',
+            { type: 'button', className: 'gapanalyst-btn', onClick: () => void openDialog(), disabled: busy },
+            failed ? 'Повторить' : current === null ? 'Задать' : 'Изменить',
+          ),
         ),
+        h(ManualToggle, {
+          dock: true,
+          checked: ready && store.manual === true,
+          disabled: !ready || busy,
+          busy: store.manualSaving === true,
+          onChange: (value) => void setManual(value),
+        }),
+        switchError ? h('span', { className: 'gapanalyst-chip-error', role: 'alert' }, store.error) : null,
       )
     }
 
@@ -2220,8 +2972,27 @@ const React = require('react')
             'div',
             { className: 'gapanalyst-head' },
             h('h2', { className: 'gapanalyst-title' }, 'Системы для GAP-анализа'),
-            h(IconButton, { icon: 'close', label: 'Закрыть окно', disabled: busy, onClick: closeDialog }),
+            h(
+              'div',
+              { className: 'gapanalyst-head-actions' },
+              h(ManualToggle, {
+                checked: store.manual === true,
+                disabled: busy || reading || loadFailed,
+                busy: store.manualSaving === true,
+                onChange: (value) => void setManual(value),
+              }),
+              h(IconButton, { icon: 'close', label: 'Закрыть окно', disabled: busy, onClick: closeDialog }),
+            ),
           ),
+          // The window stays usable in manual mode, but its choice is no longer
+          // what the run reads: say so where the person is about to pick.
+          store.manual === true
+            ? h(
+                'p',
+                { className: 'gapanalyst-empty gapanalyst-manual-hint' },
+                'Включён ручной ввод: выбор систем в этом окне не будет использован — системы и пути человек задаёт в чате.',
+              )
+            : null,
           // Pinned under the title: the block a message talks about is what
           // scrolls, so the reason must not scroll away with it.
           loadFailed || store.error === ''

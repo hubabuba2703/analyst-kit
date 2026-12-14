@@ -1,12 +1,12 @@
 {
   "files": {
-    "plugins\\csdd\\index.js": "ba0a1ea7b89c95f3d51750b70431c4c7357ff8d2fedf84be2f6289d3a9df8bab",
+    "plugins\\csdd\\index.js": "37b8a2336db5fc3a7924594aadd31db9fd967f62caa5d61a71bd740a211f093f",
     "plugins\\csdd\\lib\\fs-utils.mjs": "260b166b2ba21e1220e57f62e372a18ab98f16dde9d4447c5418ac9ffc405b4d",
     "plugins\\csdd\\lib\\git-bundled.mjs": "0e446a44958a6f6f3919c3f6aad82c2e6c1e8c8c77b27fa0505570cdc34ea78b",
     "plugins\\csdd\\lib\\git-system.mjs": "6826abed0da15f0d16cc7a11cf12a54b0714a115e30afd4d0bb65f13805658c1",
     "plugins\\csdd\\lib\\git-vendor.mjs": "6b22546601e959f444c9e94977222fed489e7bf62c5476e02398c2c7ecbaa00a",
     "plugins\\csdd\\lib\\local-git.mjs": "383a076727a27597b5002cc50f463f1634a601626272f67ad8c37c694ac4a741",
-    "plugins\\gap\\index.js": "80572c9534978845b0c1e93c777f8d5d2c0028b99ec3751b05817ada06b763ec",
+    "plugins\\gap\\index.js": "1835a679c2b310b7ba6c37e311acd0454e5c71670c08b95edeccb6e321cad33e",
     "presets\\csdd-analyst-v7\\assets\\check-ft-quality.ps1": "a00a881915030e9ceafd6814b1ac3c6de2f47129dfb4c7f4067c926795cef1a5",
     "presets\\csdd-analyst-v7\\assets\\check-pins.ps1": "97d8db4ac2abf73906c5fe16365fdadf388f11286aa0032d614804de38fbf01a",
     "presets\\csdd-analyst-v7\\assets\\check-traceability.ps1": "0523340fa2a5ae858ae084c6dadaa4cdcf23963b30151e26c3fd151bcb591fa2",
@@ -60,9 +60,9 @@
     "presets\\csdd-analyst-v7\\assets\\templates\\traceability-template.md": "25c5ea3ffb94427bc522aefcf08e1f4ed98ca4dff23e0d7d895b8a69491c6527",
     "presets\\csdd-analyst-v7\\assets\\validate-csdd-json.ps1": "340f5a5e3978e4b931aa678a562ff0c5d4d2d187e3324678f146daaad2a37d02",
     "presets\\csdd-analyst-v7\\docs\\ARTICLE-MAPPING.md": "d98253239d08fd5e58c72db7aaa424886a9cf066ed741a94e3fd172be75262f7",
-    "presets\\csdd-analyst-v7\\skills\\csdd-pipeline\\SKILL.md": "c91c5e822599e20fed0344696c5036564c54a344ba3942fa3da47aaa58f92b6b",
+    "presets\\csdd-analyst-v7\\skills\\csdd-pipeline\\SKILL.md": "2d7d64088d69d9b1c3e8b25f95677a0d4d6d817d50cae843fa104a6f9b94ac8c",
     "presets\\gap-analyst-v5\\assets\\pipeline\\workflow.js": "f157008f460af03b0c341cd6848dfd4e05ceb1f92d65f679c8a6b06700efcee9",
     "presets\\gap-analyst-v5\\skills\\tz-coverage-table\\gold-table.md": "1340dcb417bb425e696bea99506b047e2082bd0f111bf82c68b5782e9dbe9393",
-    "presets\\gap-analyst-v5\\skills\\tz-coverage-table\\SKILL.md": "ec2b80925974bf168280d55470041593147781cbbc70993199682c18db47f161"
+    "presets\\gap-analyst-v5\\skills\\tz-coverage-table\\SKILL.md": "eef491fb4b986133d7ff32a259cd3262d793f996d97f189620089f8e59c192e3"
   }
 }
