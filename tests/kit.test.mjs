@@ -56,6 +56,16 @@ check(
 )
 check('patch: no standalone package left as a module name', !/name: dsh-(csdd-analyst-v7|gap-analyst-v5)\s*$/m.test(patch))
 check('patch: both presets keep their ids', /id: csdd-analyst-v7/.test(patch) && /id: gap-analyst-v5/.test(patch))
+check(
+  'patch: the preset cards carry no description',
+  !/^ {8}description:/m.test(patch),
+  'preset metadata is id/name/order/plugins; the card shows only the name',
+)
+check(
+  'patch: the presets keep a name and an order',
+  (patch.match(/^ {8}name: '/gm) ?? []).length >= 2 && (patch.match(/^ {8}order: \d+$/gm) ?? []).length === 2,
+  `names ${(patch.match(/^ {8}name: '/gm) ?? []).length}, orders ${(patch.match(/^ {8}order: \d+$/gm) ?? []).length}`,
+)
 
 // 3. Modules.
 const csdd = await import(pathToFileURL(path.join(root, 'plugins', 'csdd', 'index.js')).href)
