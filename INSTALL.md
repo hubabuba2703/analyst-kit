@@ -1,9 +1,15 @@
 # Установка `analyst-kit`
 
-Один бандл даёт оба аналитических контура: **CSDD-аналитик v7** (настройка
-репозиториев, инструмент `csdd_repositories_prepare`, пресет `csdd-analyst-v7`) и
-**GAP аналитик v5** (окно «Системы для GAP-анализа», инструмент `gap_targets`, пресет
-`gap-analyst-v5`). Внешних зависимостей нет.
+Один бандл ставит оба аналитических контура:
+
+| Что появляется | Где смотреть |
+|---|---|
+| **CSDD-аналитик v7** — пресет `csdd-analyst-v7`, скилл `csdd-pipeline`, вкладка «Настройка репозиториев СберТройки», инструмент `csdd_repositories_prepare` | селектор пресетов над полем ввода; Настройки → вкладка репозиториев |
+| **GAP аналитик v5** — пресет `gap-analyst-v5`, скилл `tz-coverage-table`, окно «Системы для GAP-анализа», инструмент `gap_targets` | селектор пресетов; чип над полем ввода в GAP-чате |
+
+Внешних зависимостей нет: код обоих плагинов, обеих половин клиента, скиллы и
+ассеты лежат внутри пакета. Поэтому установка не требует ни `git`, ни сети к
+другим репозиториям.
 
 ## Требования
 
@@ -11,58 +17,163 @@
   ссылаются на штатные пакеты `@deepseek-ai/dsh-*`.
 * Права **Full access** (или подтверждение установки): установка выполняет код
   плагинов в процессе Host.
-* `git` в системе не нужен: архив качается по HTTPS, Git внутри плагина встроенный.
+* `git` в системе **не нужен**.
+
+## Шаг 0. Выберите постоянную папку (один раз)
+
+Установка запоминает **абсолютный путь** к папке пакета. Если папку потом
+перенести или удалить, бандл перестанет грузиться и его придётся ставить заново.
+
+Поэтому сразу положите пакет туда, где он будет жить:
+
+```text
+C:\Users\<пользователь>\Documents\dsh-bundles\analyst-kit
+```
+
+Правила выбора:
+
+* **можно**: `Documents`, `C:\Tools`, `%USERPROFILE%\dsh-bundles` — обычные локальные папки;
+* **нельзя**: Рабочий стол, папка внутри OneDrive/Dropbox, `%TEMP%`, папка
+  загрузок браузера, съёмный диск. Их чистят и синхронизируют — вместе с бандлом.
+
+Внутри выбранной папки должен лежать `package.json` этого репозитория
+(`"name": "dsh-analyst-kit"`), а рядом — `index.js`, `client.js`,
+`cordis.patch.yml`, `presets/`, `plugins/`.
+
+## Шаг 1. Положите пакет в эту папку
+
+Любой из способов:
+
+```powershell
+# из git
+git clone https://github.com/hubabuba2703/analyst-kit "$env:USERPROFILE\Documents\dsh-bundles\analyst-kit"
+
+# или из архива GitHub: скачать zip/tar.gz и распаковать так, чтобы package.json
+# оказался в корне C:\Users\<пользователь>\Documents\dsh-bundles\analyst-kit
+```
+
+## Шаг 2. Установите бандл
+
+Попросите агента (или выполните сами) один вызов:
+
+```text
+plugin_manager
+  action = install_bundle
+  target = C:\Users\<пользователь>\Documents\dsh-bundles\analyst-kit
+```
+
+`target` — абсолютный путь к папке пакета. Допустимые виды `target` в DSH:
+
+| Вид | Пример |
+|---|---|
+| локальная папка (основной путь) | `C:\Users\me\Documents\dsh-bundles\analyst-kit` |
+| локальный архив | `C:\Users\me\Downloads\analyst-kit.tar.gz` |
+| архив по HTTPS | `https://github.com/hubabuba2703/analyst-kit/archive/refs/tags/v1.0.1.tar.gz` |
+| git-хост | `github:hubabuba2703/analyst-kit#v1.0.1` |
+| npm-пакет | `dsh-analyst-kit@1.0.1` |
+
+Тег `v1.0.1` работает только если он опубликован в репозитории; пока тега нет,
+берите папку или `github:hubabuba2703/analyst-kit#master`.
+
+Успех выглядит так:
+
+```json
+{"stage":"enable","target":"dsh-analyst-kit","enabled":true,"changed":true,
+ "application":"applied","bundle":"dsh-analyst-kit","version":"1.0.1","warnings":[]}
+```
+
+## Шаг 3. Если ответ `already-installed`
+
+Пакет уже стоит под другим путём или другой версией, и DSH не меняет
+источник молча. Порядок — **сначала снять, потом поставить**:
+
+```text
+plugin_manager action=remove_bundle  target=dsh-analyst-kit
+plugin_manager action=install_bundle target=<нужный путь или архив>
+```
+
+Тот же порядок — при обновлении на новую версию и при переносе папки.
+
+## Шаг 4. Перезапустите приложение и обновите страницу
+
+* **Host-часть** (вкладка настроек, маршрут окна, инструменты) грузится при
+  старте приложения → закройте и откройте DeepSeek Harness.
+* **Клиентская часть** (чип и окно «Системы для GAP-анализа») живёт в странице
+  → после перезапуска обновите страницу (F5).
+* **Пресеты** появляются в селекторе **в новом чате**; уже созданные чаты
+  сохраняют свой пресет.
+
+## Шаг 5. Проверьте установку
+
+1. `plugin_manager action=list_bundles`: `dsh-analyst-kit` — `enabled: true`,
+   `installed: true`, версия `1.0.1`, и в `rows` четыре строки:
+   `csdd-repositories`, `preset-csdd-analyst-v7`, `gap-analyst-targets`,
+   `preset-gap-analyst-v5`.
+2. Новый чат → селектор пресетов: «CSDD-аналитик (СберТройка ПРО) v7» и
+   «GAP аналитик v5».
+3. Настройки → «Настройка репозиториев СберТройки» открывается, карточка
+   сохраняется и после перезагрузки страницы на месте.
+4. GAP-чат: над полем ввода есть чип «Системы для GAP-анализа». Добавьте
+   репозиторий во вкладке настроек, откройте окно заново — новый репозиторий
+   должен быть в списке (начиная с 1.0.1 окно перечитывает список при каждом
+   открытии).
+5. Спросите агента в CSDD-чате: «какие скиллы тебе доступны?» — должен быть
+   `csdd-pipeline`; в GAP-чате — `tz-coverage-table`.
+
+## Конфликты: kit и отдельные бандлы
+
+У `analyst-kit` те же id строк и пресетов, что у отдельных бандлов
+`dsh-csdd-analyst-v7` и `dsh-gap-analyst-v5`. Держите включённым **либо** kit,
+**либо** отдельные бандлы:
+
+```text
+plugin_manager action=set_bundle enabled=false target=dsh-csdd-analyst-v7
+plugin_manager action=set_bundle enabled=false target=dsh-gap-analyst-v5
+```
+
+Иначе в селекторе появятся дубли пресетов, а строки будут конфликтовать.
+
+## Если что-то не появилось
+
+| Симптом | Причина и что делать |
+|---|---|
+| `already-installed` | см. шаг 3: `remove_bundle`, затем `install_bundle` |
+| `not-bundle` | по ссылке скачался не бандл: в корне нет `package.json` с `"dsh.bundle"` |
+| `incompatible-version` | версия DSH вне `engines.dsh` пакета: обновите DSH или возьмите другой тег |
+| бандл есть в списке, но пресета нет в селекторе | пресет не смонтировался: посмотрите диагностику строки, не переустанавливайте наугад |
+| пресеты есть, вкладки/чипа нет | страница не перезагружена, либо клиентская часть бандла не смонтировалась: перезапустите приложение и обновите страницу |
+| после переноса папки всё отвалилось | путь в профиле указывает на старое место: `remove_bundle` → `install_bundle` с новым путём |
+| пресет «GAP аналитик v5» не появляется до 1.0.1 | исправлено в 1.0.1: строка `gap-targets` внутри пресета ссылается на пакет `dsh-analyst-kit`, а не на относительный `./index.js` (относительный путь разрешался от каталога профиля, импорт падал и пресет помечался сломанным) |
+
+## Обновление и откат
+
+* Обновление: `remove_bundle dsh-analyst-kit` → `install_bundle` с новым путём
+  или тегом → перезапуск приложения и страницы.
+* Данные сохраняются при снятии и установке бандла:
+  `DSH_HOME\csdd-repositories.json` (карточки репозиториев) и
+  `DSH_HOME\gap-targets.json` (выбранные системы по сессиям).
+* Откат на отдельные бандлы: выключить `dsh-analyst-kit`, включить
+  `dsh-csdd-analyst-v7` и/или `dsh-gap-analyst-v5` — данные те же.
+
+## Чего не делать руками
+
+* Не править `package.json` профиля и `cordis.patch.yml` профиля: это делает
+  `plugin_manager`.
+* Не запускать `pnpm` в каталоге профиля.
+* Не копировать папку пакета после установки: путь записан в профиле.
 
 ## Промпт для агента
 
 ```text
-Установи бандл DeepSeek Harness из этого репозитория:
-https://github.com/hubabuba2703/analyst-kit
+Поставь бандл DeepSeek Harness dsh-analyst-kit версии 1.0.1 из папки
+C:\Users\<пользователь>\Documents\dsh-bundles\analyst-kit
 
-1) plugin_manager, action=install_bundle,
-   target=https://github.com/hubabuba2703/analyst-kit/archive/refs/tags/v1.0.0.tar.gz
-   (если в системе есть git — можно target=github:hubabuba2703/analyst-kit#v1.0.0).
-2) plugin_manager, action=list_bundles: dsh-analyst-kit enabled=true, installed=true,
-   version=1.0.0, в rows — csdd-repositories, preset-csdd-analyst-v7,
-   gap-analyst-targets, preset-gap-analyst-v5.
-3) cordis_inspect_query, platform=host, provider=Config, method=listConfigs,
-   input={"name": "@deepseek-ai/dsh-agent-preset"}: записи include:preset-csdd-analyst-v7
-   и include:preset-gap-analyst-v5 должны быть со status="schema" (не "error").
-4) Скажи мне, что установлено, и напомни: пресеты появятся в НОВОМ чате, страницу надо
-   перезагрузить; репозитории заводятся во вкладке «Настройка репозиториев СберТройки»,
-   системы для GAP задаются кнопкой над полем ввода.
-Важно: не устанавливай одновременно csdd-analyst-v7 и gap-analyst-v5 — у них те же id
-строк и пресетов, что и у kit. Если они уже стоят, сначала выключи их
-(plugin_manager set_bundle enabled=false), потом ставь kit.
-Если инструмент вернул incompatible-version, already-installed или другую ошибку —
-остановись и покажи её целиком, ничего не переустанавливая наугад.
+1) plugin_manager action=list_bundles: если dsh-analyst-kit уже стоит,
+   сначала remove_bundle target=dsh-analyst-kit.
+2) plugin_manager action=install_bundle target=<абсолютный путь к папке>.
+   Если ответ already-installed — повтори шаг 1 и шаг 2, ничего не угадывая.
+3) Покажи результат целиком: bundle, version, application, warnings.
+4) Скажи мне перезапустить приложение и обновить страницу; пресеты появятся
+   в новом чате. Не включай одновременно dsh-csdd-analyst-v7 и
+   dsh-gap-analyst-v5 — у них те же id строк и пресетов.
 ```
-
-## Проверка после установки
-
-1. `list_bundles`: `dsh-analyst-kit` `enabled: true`, `installed: true`, в `rows` четыре
-   строки (два плагина и два пресета).
-2. `Config.listConfigs` по `@deepseek-ai/dsh-agent-preset`: оба пресета со
-   `status: schema`.
-3. Новый чат → селектор пресетов: «CSDD-аналитик (СберТройка ПРО) v7» и «GAP аналитик
-   v5».
-4. CSDD-чат: «какие скиллы тебе доступны?» → `csdd-pipeline`. GAP-чат: над полем ввода
-   появился чип «Системы для GAP-анализа»; скилл — `tz-coverage-table`.
-5. Настройки → «Настройка репозиториев СберТройки» открывается, карточка сохраняется.
-
-## Частые ответы инструмента
-
-| Ответ | Что значит |
-|---|---|
-| `application: applied` | установлено и работает |
-| `already-installed` | пакет уже стоит; для обновления сначала `remove_bundle` |
-| `not-bundle` | по ссылке скачался не бандл (проверьте тег/архив) |
-| пресет в статусе `error` | одна из строк не смонтировалась; покажите текст диагностики |
-| два пресета дублируются в ростере | рядом с kit включён отдельный бандл: выключите его |
-
-## Обновление и откат
-
-* Обновление: `remove_bundle` → `install_bundle` с новым тегом. Данные сохраняются
-  (`DSH_HOME/csdd-repositories.json`, `DSH_HOME/gap-targets.json`).
-* Откат на отдельные бандлы: выключить `dsh-analyst-kit`, включить `dsh-csdd-analyst-v7`
-  и/или `dsh-gap-analyst-v5` (если они установлены) — данные те же.

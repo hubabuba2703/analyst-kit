@@ -307,7 +307,7 @@
                 основания, без технических вырезок из кода; пути и артефакты —
                 в evidence-файле.
           - id: gap-targets
-            name: ./index.js
+            name: dsh-analyst-kit
             config:
               kind: gap
               role: tool

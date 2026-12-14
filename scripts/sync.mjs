@@ -27,6 +27,7 @@ const gapSource = path.resolve(process.env.GAP_SOURCE ?? path.join(kitRoot, '..'
 
 const CSDD_PRESET = 'csdd-analyst-v7'
 const GAP_PRESET = 'gap-analyst-v5'
+const kitPackageName = JSON.parse(fs.readFileSync(path.join(kitRoot, 'package.json'), 'utf8')).name
 
 const changes = []
 
@@ -78,10 +79,19 @@ function rowsFor(sourceFile, packageName, kind, presetId) {
   )
 
   // 2. The GAP preset mounts the same module as a scoped tool provider.
+  //
+  // A preset's rows are imported by a tree whose resolution base is the profile
+  // directory, and DSH only rewrites relative names of profile-level rows (it
+  // descends into `group` rows, not into a preset's plugin list). A relative
+  // `./index.js` inside the preset therefore resolved to `<profile>/index.js`,
+  // its import failed, and the whole preset was reported broken and hidden from
+  // the preset selector. Name the installed kit package instead: bare names
+  // resolve from the profile's node_modules, exactly as the standalone bundle
+  // names itself.
   if (kind === 'gap') {
     const scoped = `            name: ${packageName}\n            config:\n              role: tool`
     if (!rows.includes(scoped)) throw new Error(`${sourceFile}: scoped tool row not found`)
-    rows = rows.replace(scoped, '            name: ./index.js\n            config:\n              kind: gap\n              role: tool')
+    rows = rows.replace(scoped, `            name: ${kitPackageName}\n            config:\n              kind: gap\n              role: tool`)
   }
 
   // 3. The skill directory must resolve through the kit package, not the source package.

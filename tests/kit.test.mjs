@@ -40,10 +40,15 @@ const patch = text('cordis.patch.yml')
 for (const id of ['csdd-repositories', 'preset-csdd-analyst-v7', 'gap-analyst-targets', 'preset-gap-analyst-v5']) {
   check(`patch: row ${id}`, new RegExp(`- id: ${id}$`, 'm').test(patch))
 }
-check('patch: three rows mount the kit module', (patch.match(/name: \.\/index\.js/g) ?? []).length === 3, String((patch.match(/name: \.\/index\.js/g) ?? []).length))
+check('patch: both host rows mount the kit module relatively', (patch.match(/name: \.\/index\.js/g) ?? []).length === 2, String((patch.match(/name: \.\/index\.js/g) ?? []).length))
 check('patch: csdd plugin row passes its kind', /name: \.\/index\.js\n\s+config:\n\s+kind: csdd/.test(patch))
 check('patch: gap plugin row passes its kind', /name: \.\/index\.js\n\s+config:\n\s+kind: gap/.test(patch))
 check('patch: the scoped tool row keeps role=tool', /kind: gap\n\s+role: tool/.test(patch))
+check(
+  'patch: the scoped tool row names the kit package, not a relative path',
+  /- id: gap-targets\n\s+name: dsh-analyst-kit\n\s+config:\n\s+kind: gap\n\s+role: tool/.test(patch),
+  'a relative name inside a preset resolves against the profile directory and breaks the preset',
+)
 check(
   'patch: both skill directories resolve through the kit package',
   (patch.match(/resolve\("dsh-analyst-kit\/package\.json"\)/g) ?? []).length === 2,
@@ -71,6 +76,20 @@ check('client: carries the repository settings page', client.includes('csdd-repo
 check('client: carries the GAP chip and window', client.includes('gap-analyst-chip') && client.includes('gap-analyst-dialog'))
 check('client: applies both halves', /csddHalf\.apply\(ctx\)/.test(client) && /gapHalf\.apply\(ctx\)/.test(client))
 check('client: keeps the two halves in separate scopes', client.includes('const csddHalf = (() => {') && client.includes('const gapHalf = (() => {'))
+check(
+  'client: the GAP window re-reads the card list on every open',
+  /if \(state\.sessionId !== null && !state\.loading\) await load\(state\.sessionId\)/.test(client),
+  'a cached card list hides a repository added after the first open until the page reloads',
+)
+
+// 3b. The scoped GAP tool takes no arguments, so it still declares an
+// object-rooted parameters schema: DSH asserts the object root.
+const gapModule = text('plugins/gap/index.js')
+check(
+  'gap module: gap_targets declares an object-rooted parameters schema',
+  /parameters: \{\n\s+type: 'object',\n\s+additionalProperties: false,\n\s+properties: \{\},/.test(gapModule),
+  'a bare `parameters: {}` is not an object-rooted schema',
+)
 
 // The merged client must actually register both halves when the page loads it.
 const loaded = []
