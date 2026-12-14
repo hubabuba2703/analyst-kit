@@ -26,9 +26,9 @@
 # 1) локальная папка (основной путь):
 C:\Users\<пользователь>\Documents\dsh-bundles\analyst-kit
 # 2) архив опубликованного тега:
-https://github.com/hubabuba2703/analyst-kit/archive/refs/tags/v1.0.1.tar.gz
+https://github.com/hubabuba2703/analyst-kit/archive/refs/tags/v1.0.2.tar.gz
 # 3) если в системе есть git:
-github:hubabuba2703/analyst-kit#v1.0.1
+github:hubabuba2703/analyst-kit#v1.0.2
 ```
 
 Пакет ставьте сразу в постоянную папку и не переносите её после установки: путь

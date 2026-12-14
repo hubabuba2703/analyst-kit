@@ -1,6 +1,6 @@
 {
   "name": "dsh-analyst-kit",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "description": "Аналитический kit DeepSeek Harness: CSDD-аналитик v7 и GAP аналитик v5 одним бандлом — настройка репозиториев СберТройки со встроенным Git, инструменты csdd_repositories_prepare и gap_targets, окно «Системы для GAP-анализа» и два пресета со скиллами",

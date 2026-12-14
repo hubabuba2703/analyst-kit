@@ -1,6 +1,6 @@
 {
   "files": {
-    "plugins\\csdd\\index.js": "2de7ef504de9ae106710569296a2abbe8708d91cacf09fec7a452d9a85d5bcb4",
+    "plugins\\csdd\\index.js": "ba0a1ea7b89c95f3d51750b70431c4c7357ff8d2fedf84be2f6289d3a9df8bab",
     "plugins\\csdd\\lib\\fs-utils.mjs": "260b166b2ba21e1220e57f62e372a18ab98f16dde9d4447c5418ac9ffc405b4d",
     "plugins\\csdd\\lib\\git-bundled.mjs": "0e446a44958a6f6f3919c3f6aad82c2e6c1e8c8c77b27fa0505570cdc34ea78b",
     "plugins\\csdd\\lib\\git-system.mjs": "6826abed0da15f0d16cc7a11cf12a54b0714a115e30afd4d0bb65f13805658c1",

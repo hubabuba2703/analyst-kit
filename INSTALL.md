@@ -68,18 +68,18 @@ plugin_manager
 |---|---|
 | локальная папка (основной путь) | `C:\Users\me\Documents\dsh-bundles\analyst-kit` |
 | локальный архив | `C:\Users\me\Downloads\analyst-kit.tar.gz` |
-| архив по HTTPS | `https://github.com/hubabuba2703/analyst-kit/archive/refs/tags/v1.0.1.tar.gz` |
-| git-хост | `github:hubabuba2703/analyst-kit#v1.0.1` |
-| npm-пакет | `dsh-analyst-kit@1.0.1` |
+| архив по HTTPS | `https://github.com/hubabuba2703/analyst-kit/archive/refs/tags/v1.0.2.tar.gz` |
+| git-хост | `github:hubabuba2703/analyst-kit#v1.0.2` |
+| npm-пакет | `dsh-analyst-kit@1.0.2` |
 
-Тег `v1.0.1` работает только если он опубликован в репозитории; пока тега нет,
+Тег `v1.0.2` работает только если он опубликован в репозитории; если тега нет,
 берите папку или `github:hubabuba2703/analyst-kit#master`.
 
 Успех выглядит так:
 
 ```json
 {"stage":"enable","target":"dsh-analyst-kit","enabled":true,"changed":true,
- "application":"applied","bundle":"dsh-analyst-kit","version":"1.0.1","warnings":[]}
+ "application":"applied","bundle":"dsh-analyst-kit","version":"1.0.2","warnings":[]}
 ```
 
 ## Шаг 3. Если ответ `already-installed`
@@ -106,7 +106,7 @@ plugin_manager action=install_bundle target=<нужный путь или арх
 ## Шаг 5. Проверьте установку
 
 1. `plugin_manager action=list_bundles`: `dsh-analyst-kit` — `enabled: true`,
-   `installed: true`, версия `1.0.1`, и в `rows` четыре строки:
+   `installed: true`, версия `1.0.2`, и в `rows` четыре строки:
    `csdd-repositories`, `preset-csdd-analyst-v7`, `gap-analyst-targets`,
    `preset-gap-analyst-v5`.
 2. Новый чат → селектор пресетов: «CSDD-аналитик (СберТройка ПРО) v7» и
@@ -165,7 +165,7 @@ plugin_manager action=set_bundle enabled=false target=dsh-gap-analyst-v5
 ## Промпт для агента
 
 ```text
-Поставь бандл DeepSeek Harness dsh-analyst-kit версии 1.0.1 из папки
+Поставь бандл DeepSeek Harness dsh-analyst-kit версии 1.0.2 из папки
 C:\Users\<пользователь>\Documents\dsh-bundles\analyst-kit
 
 1) plugin_manager action=list_bundles: если dsh-analyst-kit уже стоит,
