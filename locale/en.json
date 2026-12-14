@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Analyst kit — CSDD v7 + GAP v5",
+    "description": "Two analyst workflows in one bundle: the SberTroika CSDD analyst v7 (repository settings page with a bundled Git engine, the csdd_repositories_prepare tool and the \"from requirements to specification\" preset) and the GAP analyst v5 (the systems window, the gap_targets tool and the requirements-versus-code coverage preset for two or more systems). No external dependencies: one installation gives both presets.",
+    "detail": "docs/DETAIL.md"
+  }
+}

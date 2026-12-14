@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Analyst kit">
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="#12324f" />
+  <rect x="12" y="16" width="17" height="24" rx="3" fill="#e5eefc" />
+  <rect x="16" y="21" width="9" height="2.2" rx="1.1" fill="#3b6ea5" />
+  <rect x="16" y="26" width="7" height="2.2" rx="1.1" fill="#93b4d8" />
+  <rect x="16" y="31" width="8" height="2.2" rx="1.1" fill="#93b4d8" />
+  <rect x="35" y="24" width="17" height="24" rx="3" fill="#dff3ec" />
+  <rect x="39" y="29" width="9" height="2.2" rx="1.1" fill="#2f7d63" />
+  <rect x="39" y="34" width="7" height="2.2" rx="1.1" fill="#7fb9a4" />
+  <rect x="39" y="39" width="8" height="2.2" rx="1.1" fill="#7fb9a4" />
+  <circle cx="32" cy="52" r="6" fill="#34d399" />
+  <path d="M29.2 52.2l2 2 3.6-4" stroke="#0b2d22" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
