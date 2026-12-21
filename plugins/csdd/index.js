@@ -13,7 +13,7 @@
  *    file, a command line, a log or a tool result.
  */
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, writeFile, rename, readdir, rm } from 'node:fs/promises'
+import { mkdir, readFile, open, rename, readdir, rm } from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
 import crypto from 'node:crypto'
@@ -25,6 +25,13 @@ import {
 } from './lib/git-system.mjs'
 import { readLocalGitRevision } from './lib/local-git.mjs'
 import { directorySize } from './lib/fs-utils.mjs'
+import {
+  activeLimit,
+  defaultWorkload,
+  normalizeWorkload,
+  readWorkload,
+  workloadView,
+} from './lib/workload.js'
 
 const ROUTE_PATH = '/csdd-repositories'
 // The window above the composer keeps its own per-session choice: a route, a
@@ -106,6 +113,7 @@ function emptySettings() {
       syncMinutes: DEFAULT_SYNC_MINUTES,
     },
     repositories: [],
+    workload: defaultWorkload(),
   }
 }
 
@@ -164,37 +172,145 @@ function normalizeRepository(input, previous) {
   return { id, name, role, git, local }
 }
 
-/** Read the settings document, recovering from a damaged file. */
-async function readSettings() {
-  try {
-    const parsed = JSON.parse(await readFile(settingsFile(), 'utf8'))
-    const base = emptySettings()
-    const git = parsed && typeof parsed.git === 'object' ? parsed.git : {}
-    const exclusions = Array.isArray(git.exclusions) && git.exclusions.length > 0 ? git.exclusions : base.git.exclusions
-    return {
-      version: 2,
-      git: {
-        engine: ENGINES.includes(git.engine) ? git.engine : base.git.engine,
-        executable: String(git.executable ?? base.git.executable),
-        server: String(git.server ?? base.git.server),
-        cacheDir: String(git.cacheDir ?? base.git.cacheDir),
-        exclusions: exclusions.map((value) => String(value)),
-        syncMinutes: SYNC_MINUTES.includes(Number(git.syncMinutes)) ? Number(git.syncMinutes) : base.git.syncMinutes,
-      },
-      repositories: Array.isArray(parsed?.repositories) ? parsed.repositories : [],
-    }
-  } catch {
-    return emptySettings()
+/** The last known-good copy of the settings document, read only when the primary file is damaged. */
+function settingsBackupFile() {
+  return `${settingsFile()}.bak`
+}
+
+/** Normalize one parsed settings document; throws when the value is not an object. */
+function normalizeSettings(parsed) {
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('settings document is not an object')
+  }
+  const base = emptySettings()
+  const git = typeof parsed.git === 'object' && parsed.git !== null ? parsed.git : {}
+  const exclusions = Array.isArray(git.exclusions) && git.exclusions.length > 0 ? git.exclusions : base.git.exclusions
+  return {
+    version: 2,
+    git: {
+      engine: ENGINES.includes(git.engine) ? git.engine : base.git.engine,
+      executable: String(git.executable ?? base.git.executable),
+      server: String(git.server ?? base.git.server),
+      cacheDir: String(git.cacheDir ?? base.git.cacheDir),
+      exclusions: exclusions.map((value) => String(value)),
+      syncMinutes: SYNC_MINUTES.includes(Number(git.syncMinutes)) ? Number(git.syncMinutes) : base.git.syncMinutes,
+    },
+    repositories: Array.isArray(parsed.repositories) ? parsed.repositories : [],
+    workload: readWorkload(parsed.workload),
   }
 }
 
-/** Replace the settings document atomically. */
-async function writeSettings(document) {
-  const file = settingsFile()
+/** Parse one settings file; a missing or damaged file throws. */
+async function loadSettingsText(file) {
+  return normalizeSettings(JSON.parse(await readFile(file, 'utf8')))
+}
+
+/**
+ * Write one file atomically and durably: the temporary file is fsynced before
+ * rename, so an app/OS crash cannot leave an existing file overwritten with
+ * zero bytes (an NTFS rename of an unflushed file used to zero the settings).
+ */
+async function writeDurableFile(file, text) {
   await mkdir(path.dirname(file), { recursive: true })
   const temporary = `${file}.${process.pid}.tmp`
-  await writeFile(temporary, `${JSON.stringify(document, null, 2)}\n`, 'utf8')
+  const handle = await open(temporary, 'w')
+  try {
+    await handle.writeFile(text, 'utf8')
+    await handle.sync()
+  } finally {
+    await handle.close()
+  }
   await rename(temporary, file)
+  try {
+    const directory = await open(path.dirname(file), 'r')
+    try { await directory.sync() } finally { await directory.close() }
+  } catch {
+    // Windows cannot fsync a directory handle; the file fsync above is the durable part.
+  }
+}
+
+/**
+ * Read the settings document, recovering from a damaged file.
+ *
+ * The primary file is preferred. When it is unreadable (for example zeroed by
+ * an interrupted write), the last known-good backup is loaded and the primary
+ * file is repaired, so a restart never silently resets the repository cards.
+ */
+async function readSettings() {
+  const file = settingsFile()
+  try {
+    return await loadSettingsText(file)
+  } catch {
+    try {
+      const recovered = await loadSettingsText(settingsBackupFile())
+      const text = `${JSON.stringify(recovered, null, 2)}\n`
+      try { await writeDurableFile(file, text) } catch {}
+      return recovered
+    } catch {
+      return emptySettings()
+    }
+  }
+}
+
+/** Replace the settings document atomically, durable and with a backup. */
+async function writeSettings(document) {
+  const file = settingsFile()
+  const text = `${JSON.stringify(document, null, 2)}\n`
+  await writeDurableFile(file, text)
+  try {
+    await writeDurableFile(settingsBackupFile(), text)
+  } catch {
+    // The primary write already succeeded; a missing mirror is retried on the next save.
+  }
+}
+
+/** DSH's built-in subagent settings page owns this namespace. */
+const SUBAGENT_SETTINGS_NS = 'subagent'
+
+/** The live DSH subagent settings entry. */
+function findSubagentDescriptor(ctx) {
+  const settings = ctx && typeof ctx.get === 'function' ? ctx.get('settings') : undefined
+  if (settings === undefined || typeof settings.describe !== 'function') return undefined
+  try {
+    return settings.describe().find((descriptor) => descriptor && descriptor.ns === SUBAGENT_SETTINGS_NS)
+  } catch {
+    return undefined
+  }
+}
+
+/** Push the selected workload level into DSH's live subagent limit. */
+async function applyWorkloadLimit(ctx, workload) {
+  const settings = ctx && typeof ctx.get === 'function' ? ctx.get('settings') : undefined
+  if (settings === undefined || typeof settings.update !== 'function') {
+    return { ok: false, reason: 'Сервис настроек DSH недоступен' }
+  }
+  const target = activeLimit(workload)
+  const descriptor = findSubagentDescriptor(ctx)
+  const current = descriptor && descriptor.value ? descriptor.value.maxActiveSubagents : undefined
+  if (current === target) return { ok: true, value: target, ns: SUBAGENT_SETTINGS_NS }
+  try {
+    await settings.update(SUBAGENT_SETTINGS_NS, { maxActiveSubagents: target })
+    return { ok: true, value: target, ns: SUBAGENT_SETTINGS_NS }
+  } catch (error) {
+    return { ok: false, reason: sanitize(error && error.message ? error.message : String(error)) }
+  }
+}
+
+/** The profile view shown by the settings page and the workload tool. */
+function workloadState(ctx, workload, reasonOverride = '', appliedTarget = null) {
+  const descriptor = findSubagentDescriptor(ctx)
+  const coreLimit = descriptor && descriptor.value ? descriptor.value.maxActiveSubagents : null
+  const service = ctx && typeof ctx.get === 'function' ? ctx.get('settings') : undefined
+  const baseReason = descriptor !== undefined
+    ? ''
+    : service === undefined
+      ? 'Сервис настроек DSH недоступен'
+      : 'Настройка субагентов DSH ещё не загружена'
+  return workloadView(
+    workload,
+    appliedTarget !== null ? appliedTarget : typeof coreLimit === 'number' ? coreLimit : null,
+    reasonOverride || baseReason,
+  )
 }
 
 /** One serialized mutation queue for the settings document. */
@@ -242,12 +358,9 @@ async function readJsonFile(file) {
   }
 }
 
-/** Replace one JSON file atomically. */
+/** Replace one JSON file atomically and durably. */
 async function writeJsonFile(file, value) {
-  await mkdir(path.dirname(file), { recursive: true })
-  const temporary = `${file}.${process.pid}.tmp`
-  await writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
-  await rename(temporary, file)
+  await writeDurableFile(file, `${JSON.stringify(value, null, 2)}\n`)
 }
 
 /** Accept only a plausible session identifier as a settings key. */
@@ -863,6 +976,22 @@ async function dispatch(ctx, store, runtime, method, args) {
       route: ROUTE_PATH,
       settingsFile: settingsFile(),
       repositories: settings.repositories,
+      workload: workloadState(ctx, settings.workload),
+    }
+  }
+  if (method === 'saveWorkload') {
+    const workload = normalizeWorkload(args.workload)
+    const document = await store.mutate((current) => ({ ...current, workload }))
+    const applied = await applyWorkloadLimit(ctx, workload)
+    return {
+      applied: applied.ok,
+      reason: applied.ok ? '' : applied.reason,
+      workload: workloadState(
+        ctx,
+        document.workload,
+        applied.ok ? '' : applied.reason,
+        applied.ok ? activeLimit(document.workload) : null,
+      ),
     }
   }
   if (method === 'saveGitSettings') {
@@ -1421,6 +1550,74 @@ export function apply(ctx) {
     timeoutMs: 1800000,
   })
   ctx.effect(() => () => disposeTool())
+
+  const disposeWorkloadTool = ctx.tools.register({
+    name: 'workload_settings',
+    description:
+      'Read the active parallel subagent limit from the repository settings page and make sure DSH applies it. ' +
+      'Call this before starting a GAP or CSDD workflow and pass the returned activeLimit as the workflow concurrency. ' +
+      'The user manages the level in Settings → Настройка репозиториев СберТройки; do not improvise a different number.',
+    parameters: {},
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['levels', 'selected', 'activeLimit', 'configuredLimit', 'expert', 'applied', 'reason'],
+        properties: {
+          levels: { type: 'array', items: { type: 'integer' } },
+          selected: { type: 'integer' },
+          activeLimit: { type: 'integer' },
+          configuredLimit: { type: 'integer' },
+          expert: { type: 'boolean' },
+          applied: { type: 'boolean' },
+          reason: { type: 'string' },
+        },
+      },
+      render: (_args, value) => [{
+        type: 'text',
+        text: `Нагрузка: уровень ${value.selected}, одновременно субагентов: ${value.activeLimit}` +
+          (value.applied ? '' : ` (внимание: ${value.reason})`),
+      }],
+    },
+    execute: async () => {
+      const settings = await store.read()
+      const applied = await applyWorkloadLimit(ctx, settings.workload)
+      const view = workloadState(
+        ctx,
+        settings.workload,
+        applied.ok ? '' : applied.reason,
+        applied.ok ? activeLimit(settings.workload) : null,
+      )
+      return {
+        levels: view.levels,
+        selected: view.selected,
+        activeLimit: applied.ok ? activeLimit(settings.workload) : view.effectiveLimit,
+        configuredLimit: view.configuredLimit,
+        expert: view.expert,
+        applied: view.applied || applied.ok,
+        reason: applied.ok ? '' : applied.reason,
+      }
+    },
+    presentCall: () => ({ card: 'generic', title: 'Нагрузка субагентов', kind: 'other' }),
+  })
+  ctx.effect(() => () => disposeWorkloadTool())
+
+  ctx.inject(['settings'], (settingsCtx) => {
+    settingsCtx.effect(() => {
+      let disposed = false
+      void (async () => {
+        try {
+          const settings = await store.read()
+          if (!disposed) await applyWorkloadLimit(settingsCtx, settings.workload)
+        } catch {
+          // The route reports an application problem next time it is opened.
+        }
+      })()
+      return () => {
+        disposed = true
+      }
+    })
+  })
 
   ctx.inject(['webServer'], (webCtx) => {
     webCtx.effect(() =>

@@ -169,6 +169,24 @@ const React = require('react');
 }
 .csddrepo-spin { display: inline-flex; animation: csddrepo-spin 900ms linear infinite; }
 @keyframes csddrepo-spin { to { transform: rotate(360deg); } }
+.csddrepo-workload-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
+.csddrepo-page .csddrepo-level {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  min-height: 76px; padding: 9px 11px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background-color: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary); text-align: left;
+}
+.csddrepo-page .csddrepo-level:hover { border-color: #1f6feb; }
+.csddrepo-page .csddrepo-level-active {
+  border-color: #1f6feb;
+  box-shadow: inset 0 0 0 1px #1f6feb;
+  background-color: color-mix(in srgb, #1f6feb 10%, var(--dsw-alias-bg-layer-2));
+}
+.csddrepo-level-name { font-size: 11px; color: var(--dsw-alias-label-secondary); }
+.csddrepo-level-count { font-size: 20px; font-weight: 650; line-height: 24px; }
+.csddrepo-level-unit { font-size: 11px; color: var(--dsw-alias-label-secondary); }
+.csddrepo-workload-expert { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
 `;
 
     const PHASE_LABELS = {
@@ -873,6 +891,129 @@ const React = require('react');
       );
     }
 
+    function subagentWord(count) {
+      const lastTwo = Math.abs(Number(count)) % 100;
+      const last = lastTwo % 10;
+      if (lastTwo >= 11 && lastTwo <= 14) return 'субагентов';
+      if (last === 1) return 'субагент';
+      if (last >= 2 && last <= 4) return 'субагента';
+      return 'субагентов';
+    }
+
+    function WorkloadBlock(props) {
+      const value = props.value;
+      const open = props.open === true;
+      const set = (patch) => props.onChange({ ...value, ...patch });
+      const setLevel = (index, text) => {
+        const levels = value.levels.slice();
+        levels[index] = text === '' ? 0 : Number(text);
+        set({ levels });
+      };
+      return h(
+        'div',
+        { className: 'csddrepo-block' },
+        h(
+          'h3',
+          { className: 'csddrepo-heading', style: { margin: 0 } },
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'csddrepo-collapse-head',
+              'aria-expanded': open ? 'true' : 'false',
+              'aria-controls': 'csddrepo-workload-panel',
+              onClick: props.onToggle,
+            },
+            h('span', { className: `csddrepo-chevron${open ? ' csddrepo-chevron-open' : ''}` }, h(IconGlyph, { name: 'chevron' })),
+            h('span', null, 'Регулировка нагрузок'),
+          ),
+        ),
+        open
+          ? h(
+              'div',
+              { id: 'csddrepo-workload-panel', style: { display: 'flex', flexDirection: 'column', gap: 12 } },
+              h(
+                'div',
+                { className: 'csddrepo-actions', style: { alignItems: 'flex-end' } },
+                h(
+                  'div',
+                  { style: { flex: '1 1 220px', minWidth: 0 } },
+                  h(
+                    Field,
+                    { label: 'Уровень' },
+                    h(
+                      'select',
+                      {
+                        className: 'csddrepo-select',
+                        value: String(value.selected),
+                        disabled: props.busy,
+                        onChange: (event) => set({ selected: Number(event.target.value) }),
+                      },
+                      ...value.levels.map((limit, index) =>
+                        h('option', { key: index, value: String(index + 1) }, `Уровень ${index + 1} — ${limit} ${subagentWord(limit)}`),
+                      ),
+                    ),
+                  ),
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'csddrepo-btn csddrepo-btn-primary',
+                    disabled: props.busy,
+                    onClick: props.onSave,
+                  },
+                  props.busy ? 'Применение…' : 'Применить',
+                ),
+              ),
+              h(
+                'div',
+                { className: 'csddrepo-actions' },
+                h(
+                  'label',
+                  { className: 'csddrepo-switch' },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: value.expert === true,
+                    onChange: (event) => set({ expert: event.target.checked }),
+                  }),
+                  h('span', null, 'Режим эксперта'),
+                ),
+              ),
+              value.applied === false
+                ? h(
+                    'p',
+                    { className: 'csddrepo-note-warn' },
+                    `Лимит не применён: ${value.reason || 'нет связи с настройками субагентов'}`,
+                  )
+                : null,
+              value.expert === true
+                ? h(
+                    'div',
+                    { className: 'csddrepo-workload-expert' },
+                    ...value.levels.map((limit, index) =>
+                      h(
+                        Field,
+                        { key: index, label: `Уровень ${index + 1}` },
+                        h('input', {
+                          className: 'csddrepo-input',
+                          type: 'number',
+                          min: 1,
+                          max: 20,
+                          value: limit,
+                          disabled: props.busy,
+                          onChange: (event) => setLevel(index, event.target.value),
+                        }),
+                      ),
+                    ),
+                  )
+                : null,
+              props.notice ? h('p', { className: 'csddrepo-muted', style: { margin: 0 } }, props.notice) : null,
+            )
+          : null,
+      );
+    }
+
     function RepositoriesPage(props) {
       const call = props.call;
       const [data, setData] = React.useState(null);
@@ -892,6 +1033,11 @@ const React = require('react');
       const [syncResult, setSyncResult] = React.useState(null);
       const [tasks, setTasks] = React.useState({});
       const [syncedPaths, setSyncedPaths] = React.useState({});
+      const [workloadDraft, setWorkloadDraft] = React.useState(null);
+      const [workloadBusy, setWorkloadBusy] = React.useState(false);
+      const [workloadNotice, setWorkloadNotice] = React.useState('');
+      const [workloadOpen, setWorkloadOpen] = React.useState(false);
+      const [reposOpen, setReposOpen] = React.useState(false);
 
       const reload = React.useCallback(async () => {
         const result = await call('state');
@@ -970,6 +1116,20 @@ const React = require('react');
         }
       }, [data, gitForm]);
 
+      React.useEffect(() => {
+        if (data && data.workload && workloadDraft === null) {
+          setWorkloadDraft({
+            selected: data.workload.selected,
+            expert: data.workload.expert,
+            levels: data.workload.levels.slice(),
+            configuredLimit: data.workload.configuredLimit,
+            appliedLimit: data.workload.appliedLimit,
+            applied: data.workload.applied,
+            reason: data.workload.reason,
+          });
+        }
+      }, [data, workloadDraft]);
+
       if (error !== '') {
         return h(
           'div',
@@ -988,6 +1148,33 @@ const React = require('react');
         data.git.engine === 'system'
           ? `системный git — ${data.git.system?.version || 'не найден'}`
           : 'встроенный (Git устанавливать не нужно)';
+
+      const saveWorkload = async () => {
+        setWorkloadBusy(true);
+        setWorkloadNotice('');
+        const result = await call('saveWorkload', { workload: workloadDraft });
+        setWorkloadBusy(false);
+        if (!result.ok) {
+          setWorkloadNotice(result.error.message);
+          return;
+        }
+        const next = result.value.workload;
+        setWorkloadDraft({
+          selected: next.selected,
+          expert: next.expert,
+          levels: next.levels.slice(),
+          configuredLimit: next.configuredLimit,
+          appliedLimit: next.appliedLimit,
+          applied: next.applied,
+          reason: next.reason,
+        });
+        await reload();
+        setWorkloadNotice(
+          result.value.applied
+            ? `Применено: ${next.effectiveLimit} субагентов одновременно`
+            : `Настройка сохранена, но DSH применяет ${next.appliedLimit === null ? '—' : next.appliedLimit}: ${result.value.reason || next.reason}`,
+        );
+      };
 
       const startCreate = () => {
         setDraft({ id: '', name: '', role: 'code', git: { enabled: true, url: '', branch: '' }, local: { enabled: false, path: '' } });
@@ -1188,75 +1375,111 @@ const React = require('react');
           'div',
           { className: 'csddrepo-block' },
           h(
-            'div',
-            { className: 'csddrepo-block-head' },
-            h('h3', { className: 'csddrepo-heading' }, 'Репозитории для сверки'),
+            'h3',
+            { className: 'csddrepo-heading', style: { margin: 0 } },
             h(
               'button',
-              { type: 'button', className: 'csddrepo-btn csddrepo-btn-primary', onClick: startCreate, disabled: draft !== null },
-              'Добавить репозиторий',
+              {
+                type: 'button',
+                className: 'csddrepo-collapse-head',
+                'aria-expanded': reposOpen ? 'true' : 'false',
+                'aria-controls': 'csddrepo-repos-panel',
+                onClick: () => setReposOpen(!reposOpen),
+              },
+              h('span', { className: `csddrepo-chevron${reposOpen ? ' csddrepo-chevron-open' : ''}` }, h(IconGlyph, { name: 'chevron' })),
+              h('span', null, 'Репозитории для сверки'),
             ),
           ),
-          syncResult
+          reposOpen
             ? h(
-                'p',
-                { className: 'csddrepo-muted' },
-                `Загружено: ${syncResult.name || syncResult.id} — ${syncResult.branch || 'ветка по умолчанию'}` +
-                  `${syncResult.revision ? ` @ ${shortRevision(syncResult.revision)}` : ''}${syncResult.files ? `, файлов: ${syncResult.files}` : ''}` +
-                  `${syncResult.excluded ? `, исключено поддеревьев: ${syncResult.excluded}` : ''}`,
+                'div',
+                { id: 'csddrepo-repos-panel', style: { display: 'flex', flexDirection: 'column', gap: 12 } },
+                h(
+                  'div',
+                  { className: 'csddrepo-actions' },
+                  h(
+                    'button',
+                    { type: 'button', className: 'csddrepo-btn csddrepo-btn-primary', onClick: startCreate, disabled: draft !== null },
+                    'Добавить репозиторий',
+                  ),
+                ),
+                syncResult
+                  ? h(
+                      'p',
+                      { className: 'csddrepo-muted' },
+                      `Загружено: ${syncResult.name || syncResult.id} — ${syncResult.branch || 'ветка по умолчанию'}` +
+                        `${syncResult.revision ? ` @ ${shortRevision(syncResult.revision)}` : ''}${syncResult.files ? `, файлов: ${syncResult.files}` : ''}` +
+                        `${syncResult.excluded ? `, исключено поддеревьев: ${syncResult.excluded}` : ''}`,
+                    )
+                  : null,
+                notice ? h('p', { className: 'csddrepo-muted' }, notice) : null,
+                draft && draft.id === ''
+                  ? h(RepositoryEditor, {
+                      title: 'Новый репозиторий',
+                      draft,
+                      branches,
+                      branchesBusy,
+                      error: draftError,
+                      busy: busy === 'draft',
+                      onChange: changeDraft,
+                      onSave: saveDraft,
+                      onCancel: cancelDraft,
+                      onLoadBranches: loadBranches,
+                      pickDirectory: props.pickDirectory,
+                    })
+                  : null,
+                repos.length === 0
+                  ? h('p', { className: 'csddrepo-empty' }, 'Пока нет ни одного репозитория. Добавьте карточку: название и способ подключения.')
+                  : h('p', { className: 'csddrepo-priority-line' }, 'Внимание! Заданный репозиторий Git всегда приоритетнее локальной папки!'),
+                ...repos.map((repo) =>
+                  draft && draft.id === repo.id
+                    ? h(RepositoryEditor, {
+                        key: repo.id,
+                        title: 'Изменить репозиторий',
+                        draft,
+                        branches,
+                        branchesBusy,
+                        error: draftError,
+                        busy: busy === 'draft',
+                        onChange: changeDraft,
+                        onSave: saveDraft,
+                        onCancel: cancelDraft,
+                        onLoadBranches: loadBranches,
+                        pickDirectory: props.pickDirectory,
+                      })
+                    : h(RepositoryCard, {
+                        key: repo.id,
+                        repo,
+                        busy: busy === repo.id,
+                        syncing: syncing === repo.id,
+                        locked: draft !== null,
+                        task: tasks[repo.id],
+                        fallbackPath: syncedPaths[repo.id] || '',
+                        onSource: setSource,
+                        onCheck: checkOne,
+                        onSync: syncOne,
+                        onEdit: startEdit,
+                        onDelete: remove,
+                      }),
+                ),
               )
             : null,
-          notice ? h('p', { className: 'csddrepo-muted' }, notice) : null,
-          draft && draft.id === ''
-            ? h(RepositoryEditor, {
-                title: 'Новый репозиторий',
-                draft,
-                branches,
-                branchesBusy,
-                error: draftError,
-                busy: busy === 'draft',
-                onChange: changeDraft,
-                onSave: saveDraft,
-                onCancel: cancelDraft,
-                onLoadBranches: loadBranches,
-                pickDirectory: props.pickDirectory,
-              })
-            : null,
-          repos.length === 0
-            ? h('p', { className: 'csddrepo-empty' }, 'Пока нет ни одного репозитория. Добавьте карточку: название и способ подключения.')
-            : h('p', { className: 'csddrepo-priority-line' }, 'Внимание! Заданный репозиторий Git всегда приоритетнее локальной папки!'),
-          ...repos.map((repo) =>
-            draft && draft.id === repo.id
-              ? h(RepositoryEditor, {
-                  key: repo.id,
-                  title: 'Изменить репозиторий',
-                  draft,
-                  branches,
-                  branchesBusy,
-                  error: draftError,
-                  busy: busy === 'draft',
-                  onChange: changeDraft,
-                  onSave: saveDraft,
-                  onCancel: cancelDraft,
-                  onLoadBranches: loadBranches,
-                  pickDirectory: props.pickDirectory,
-                })
-              : h(RepositoryCard, {
-                  key: repo.id,
-                  repo,
-                  busy: busy === repo.id,
-                  syncing: syncing === repo.id,
-                  locked: draft !== null,
-                  task: tasks[repo.id],
-                  fallbackPath: syncedPaths[repo.id] || '',
-                  onSource: setSource,
-                  onCheck: checkOne,
-                  onSync: syncOne,
-                  onEdit: startEdit,
-                  onDelete: remove,
-                }),
-          ),
         ),
+
+        workloadDraft
+          ? h(WorkloadBlock, {
+              value: workloadDraft,
+              open: workloadOpen,
+              busy: workloadBusy,
+              notice: workloadNotice,
+              onToggle: () => setWorkloadOpen(!workloadOpen),
+              onChange: (next) => {
+                setWorkloadDraft(next);
+                setWorkloadNotice('');
+              },
+              onSave: saveWorkload,
+            })
+          : null,
       );
     }
 

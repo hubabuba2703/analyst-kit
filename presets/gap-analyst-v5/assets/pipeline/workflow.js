@@ -5,15 +5,17 @@
 //   atoms: [{ id, punkt, section, title, quote, order }],   // атомарные требования в порядке ТЗ
 //   projects: { system1: { label, column, repos: [{ name, path, focus }] },
 //               system2: { ... }, system3: { ... } },  // системы из окна (2 и более), пути из csdd_repositories_prepare
-//   chunkSize?: number,                                     // атомов на одного верификатора (по умолч. 7)
-//   waveSize?: number                                       // сабагентов в одной волне (по умолч. 6)
+//   chunkSize?: number,                                     // атомов на одного верификатора (по умолч. 8)
+//   concurrency?: number,                                  // одновременно субагентов (из workload_settings)
 // }
 // return: { stats, atoms: [{...atom, verdicts: { <projectKey>: { status, basis, evidence } }}], corrections }
 
 const atoms = (args && args.atoms) || []
 const projects = (args && args.projects) || {}
 const chunkSize = Math.max(3, ((args && args.chunkSize) || 8) | 0)
-const waveSize = Math.max(2, ((args && args.waveSize) || 6) | 0)
+// A single cap for the whole run. `waveSize` stays accepted for old callers
+// that still pass the pre-workload-profile argument name.
+const concurrency = Math.max(1, Math.min(20, ((args && (args.concurrency ?? args.waveSize)) || 8) | 0))
 const projectKeys = Object.keys(projects)
 
 if (!atoms.length) throw new Error('tz-coverage: пустой список атомов (args.atoms)')
@@ -132,14 +134,21 @@ async function runOnce(prompt, opts) {
   return await agent(prompt, opts)
 }
 
-// Волновой запуск: не более waveSize сабагентов одновременно — щадит лимиты оркестратора.
-async function runWaves(jobs) {
-  const out = []
-  for (let i = 0; i < jobs.length; i += waveSize) {
-    log(`волна ${(i / waveSize + 1) | 0}/${Math.ceil(jobs.length / waveSize)}: заданий ${Math.min(waveSize, jobs.length - i)}`)
-    const part = await parallel(jobs.slice(i, i + waveSize))
-    for (const r of part) out.push(r)
+// Рабочий пул: как только один сабагент завершается, следующий сразу занимает
+// его слот. Барьера волн нет, поэтому медленный агент не держит остальные.
+async function runPool(jobs) {
+  const out = new Array(jobs.length)
+  let next = 0
+  const workers = Math.max(1, Math.min(concurrency, jobs.length))
+  log(`параллельно субагентов: ${workers}; заданий: ${jobs.length}`)
+  const worker = async () => {
+    for (;;) {
+      const index = next++
+      if (index >= jobs.length) return
+      out[index] = await jobs[index]()
+    }
   }
+  await parallel(Array.from({ length: workers }, () => worker))
   return out
 }
 
@@ -156,7 +165,7 @@ chunks.forEach((batch, bi) => {
     })
   })
 })
-const verifyResults = (await runWaves(verifyJobs)).filter(Boolean)
+const verifyResults = (await runPool(verifyJobs)).filter(Boolean)
 const failedVerifyJobs = chunks.length * projectKeys.length - verifyResults.length
 
 const byId = new Map()
@@ -193,7 +202,7 @@ if (missingTotal > 0) {
   }
   refilledJobs = refillJobs.length
   log(`добивка пропущенных строк: ${missingTotal} атомов, заданий: ${refillJobs.length}`)
-  const refillResults = (await runWaves(refillJobs)).filter(Boolean)
+  const refillResults = (await runPool(refillJobs)).filter(Boolean)
   for (const vr of refillResults) mergeRows(vr.project, vr.rows, true)
 }
 const stillMissing = [...byId.values()].filter((a) => !projectKeys.every((pk) => a.verdicts[pk])).map((a) => a.id)
@@ -213,7 +222,7 @@ chunks.forEach((batch, bi) => {
     })
   })
 })
-const auditResults = (await runWaves(auditJobs)).filter(Boolean)
+const auditResults = (await runPool(auditJobs)).filter(Boolean)
 
 const corrections = []
 for (const ar of auditResults) {
